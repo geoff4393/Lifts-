@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vitals Lift</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Lift"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<style>*{box-sizing:border-box}body{margin:0;background:#080b16;color:#eef2ff;font:17px/1.4 -apple-system,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 20px)}
+h1{margin:0 0 12px;font-size:28px}input,select,button,.b{font:inherit;color:inherit;background:#121a30;border:1px solid #2b3757;border-radius:12px;padding:12px;min-width:0}
+button,.b{font-weight:700;display:inline-block}.go{background:#7c5cff;border:0;width:100%;margin:8px 0}.card{background:#121a30;border-radius:16px;padding:12px;margin:10px 0;border-top:3px solid #35d0ff}
+.set{display:grid;grid-template-columns:28px 1fr 1fr 52px;gap:6px;margin:6px 0;align-items:center}.set .done{background:#3ee6a8;color:#06210f}small{color:#98a4c4}.row{display:flex;gap:8px;flex-wrap:wrap}.row input{flex:1}</style></head><body>
+<h1>Lift</h1><div id="app"></div><p id="msg" role="status"></p><datalist id="list"></datalist>
+<script>
+const BASE=["Lateral Raise (Cable)", "Dumbbell Row", "Shoulder Press (Dumbbell)", "Lat Pulldown (Cable)", "Seated Lateral Raise (Dumbbell)", "Incline Bench Press (Dumbbell)", "Pull Up", "Leg Extension (Machine)", "Seated Incline Curl (Dumbbell)", "Bench Press (Dumbbell)", "Incline Push Ups", "Triceps Rope Pushdown", "Sit Up", "Single Arm Triceps Pushdown (Cable)", "Butterfly (Pec Deck)", "Lying Leg Curl (Machine)", "Seated Overhead Press (Barbell)", "Seated Leg Curl (Machine)", "Seated Cable Row - V Grip (Cable)", "Lunge", "Single Arm Cable Row", "Bicep Curl (Dumbbell)", "Pullover (Dumbbell)", "Push Up", "Single Leg Romanian Deadlift (Dumbbell)", "Hip Abduction (Machine)", "Hack Squat (Machine)", "Chest Supported Incline Row (Dumbbell)", "Hollow Rock", "Side Bend (Dumbbell)", "Incline Bench Press (Barbell)", "Upright Row (Dumbbell)", "Torso Rotation", "Triceps Pushdown", "Side Bend", "Romanian Deadlift (Dumbbell)", "Single Arm Tricep Extension (Dumbbell)", "Hip Adduction (Machine)", "Plank", "Reverse Fly Single Arm (Cable)", "Preacher Curl (Dumbbell)", "Rear Delt Reverse Fly (Machine)", "Lateral Raise (Machine)", "Back Extension (Weighted Hyperextension)", "Bulgarian Split Squat (Dumbbell)", "Preacher Curl (Barbell)", "Shrug (Dumbbell)", "Pull Up (Assisted)", "Triceps Extension (Dumbbell)", "Hammer Curl (Dumbbell)", "Triceps Extension (Cable)", "Crunch (Machine)", "Standing Calf Raise", "Back Extension (Hyperextension)", "Step Up", "Rear Delt Reverse Fly (Dumbbell)", "Front Raise (Cable)", "Seated Good Morning", "Incline Chest Fly (Dumbbell)", "Bulgarian Split Squat", "Rear Delt Reverse Fly (Cable)", "Shoulder Press (Machine Plates)", "Decline Crunch", "Knee Raise Parallel Bars", "Bench Press (Barbell)", "Skullcrusher (Dumbbell)", "Chin Up (Assisted)", "Lateral Raise (Dumbbell)", "Face Pull", "Lying Knee Raise", "Thruster (Kettlebell)", "Deadlift (Trap bar)", "Bent Over Row (Dumbbell)", "Incline Bench Press (Smith Machine)", "Iso-Lateral Low Row", "Concentration Curl", "Lateral Lunge", "Front Raise (Dumbbell)", "Triceps Extension (Machine)", "tib raise", "Triceps Dip", "Calf Press (Machine)", "Iso-Lateral High Row (Machine)", "Seated Row (Machine)", "Squat (Bodyweight)", "Nordic Hamstrings Curls", "Arnold Press (Dumbbell)", "Russian Twist (Weighted)", "Lat Pulldown - Close Grip (Cable)", "Iso-Lateral Chest Press (Machine)", "Bent Over Row (Barbell)", "Behind the Back Curl (Cable)", "T Bar Row", "Preacher Curl (Machine)", "Bicep Curl (Machine)", "Straight Arm Lat Pulldown (Cable)", "Farmers Walk", "Iso-Lateral Row (Machine)", "Single Leg Standing Calf Raise", "Pull Up (Weighted)", "Single Leg Standing Calf Raise (Machine)"],$=i=>document.getElementById(i),get=(k,d)=>{try{return JSON.parse(localStorage[k])||d}catch{return d}};
+let done=get('done',[]),cur=get('cur',null),past=get('past',{}),rest=0;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const store=()=>{try{localStorage.done=JSON.stringify(done);localStorage.cur=JSON.stringify(cur);localStorage.past=JSON.stringify(past)}catch{$('msg').textContent='Phone storage is full. Send your workouts to Dropbox.'}};
+const stamp=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,19).replace('T',' ');
+function last(x){for(let i=done.length-1;i>=0;i--){const e=done[i].ex.find(e=>e.name===x);if(e)return{d:done[i].start.slice(0,10),sets:e.sets}}return past[x]}
+const text=(s,t)=>t?s.r+' sec':(s.w||0)+' × '+s.r;
+function draw(){
+ $('list').innerHTML=[...new Set([...BASE,...Object.keys(past),...done.flatMap(w=>w.ex.map(e=>e.name))])].map(n=>`<option value="${esc(n)}">`).join('');
+ if(!cur){$('app').innerHTML=`<button class="go" data-a="start">Start workout</button><button class="go" data-a="send" style="background:#0f8a63">Send to Dropbox</button>
+ <label class="b">Load past CSV<input type="file" id="csv" accept=".csv" hidden></label><h3>Saved on this phone</h3>${done.slice().reverse().slice(0,10).map(w=>`<div class="card"><b>${w.start.slice(0,10)}</b> <small>${w.mins} min</small><br>${esc(w.ex.map(e=>e.name).join(', '))}</div>`).join('')||'<small>Nothing yet.</small>'}`;return}
+ $('app').innerHTML=cur.ex.map((e,i)=>{const p=last(e.name);return`<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(e.name)}</b><select data-mode="${i}" aria-label="Measure by"><option value="">Reps</option><option value="1"${e.time?' selected':''}>Time</option></select></div>
+ <small>${p?'Last '+p.d+': '+p.sets.map(s=>text(s,e.time)).join(', '):'No history yet'}</small>
+ ${e.sets.map((s,j)=>`<div class="set"><span>${j+1}</span><input inputmode="decimal" data-i="${i}" data-j="${j}" data-k="w" value="${s.w}" placeholder="lb" aria-label="Weight in pounds"><input inputmode="numeric" data-i="${i}" data-j="${j}" data-k="r" value="${s.r}" placeholder="${e.time?'sec':'reps'}" aria-label="${e.time?'Seconds':'Reps'}"><button class="${s.ok?'done':''}" data-a="ok" data-i="${i}" data-j="${j}" aria-label="Set done">✓</button></div>`).join('')}
+ <button data-a="set" data-i="${i}">+ Set</button> <button data-a="drop" data-i="${i}">Remove set</button></div>`}).join('')+
+ `<div class="row"><input id="name" list="list" placeholder="Exercise name" aria-label="Exercise name"><button data-a="add">Add</button></div><button class="go" data-a="finish">Finish workout</button><button data-a="cancel">Discard</button>`;
+}
+function csvLoad(t){
+ const rows=[];let row=[],c='',q=false;t=t.replace(/^\uFEFF/,'')+'\n';
+ for(let i=0;i<t.length;i++){const x=t[i];if(q){if(x==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=x}else if(x==='"')q=true;else if(x===','){row.push(c);c=''}else if(x==='\n'){row.push(c.replace('\r',''));rows.push(row);row=[];c=''}else c+=x}
+ const h=rows.shift().map(v=>v.toLowerCase().replace(/[^a-z]/g,'')),col=(...n)=>h.findIndex(v=>n.includes(v));
+ const d=col('starttime','date'),x=col('exercisetitle','exercisename'),w=col('weightlbs','weight'),r=col('reps'),s=col('durationseconds','seconds');
+ if(d<0||x<0||r<0)return 0;const m={};
+ for(const v of rows){const day=new Date(v[d]);if(!v[x]||isNaN(day))continue;const k=stamp(day).slice(0,10),o=m[v[x]];if(!o||k>o.d)m[v[x]]={d:k,sets:[]};if(m[v[x]].d===k)m[v[x]].sets.push({w:+v[w]||0,r:+v[r]||+v[s]||0})}
+ Object.assign(past,m);return Object.keys(m).length;
+}
+function toCsv(){
+ const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ return['Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Seconds'].concat(done.flatMap(w=>w.ex.flatMap(e=>e.sets.map((s,j)=>[w.start,'Lift',w.mins+'m',e.name,j+1,s.w||0,e.time?0:s.r,e.time?s.r:0].map(q).join(','))))).join('\n');
+}
+async function send(){
+ if(!done.length){$('msg').textContent='Finish a workout first.';return}
+ const f=new File([toCsv()],'vitals-lifts-'+stamp(new Date).slice(0,10)+'.csv',{type:'text/csv'});
+ try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}}catch(e){if(e.name!=='AbortError')$('msg').textContent='Could not share the file.'}
+}
+$('app').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i,j}=b.dataset;$('msg').textContent='';
+ if(a==='send')return send();
+ if(a==='start')cur={start:stamp(new Date),t:Date.now(),ex:[]};
+ if(a==='add'){const n=$('name').value.trim();if(!n)return;const p=last(n);cur.ex.push({name:n,time:/plank|hollow|hang$/i.test(n),sets:(p?p.sets:[{},{},{}]).map(s=>({w:s.w||'',r:s.r||''}))})}
+ if(a==='set'){const s=cur.ex[i].sets;s.push({...(s.at(-1)||{w:'',r:''}),ok:false})}
+ if(a==='drop')cur.ex[i].sets.pop();
+ if(a==='ok'){const s=cur.ex[i].sets[j];s.ok=!s.ok;rest=s.ok?Date.now():0}
+ if(a==='cancel'){if(!confirm('Discard this workout?'))return;cur=null;rest=0}
+ if(a==='finish'){const ex=cur.ex.map(x=>({name:x.name,time:x.time,sets:x.sets.filter(s=>s.ok&&+s.r>0)})).filter(x=>x.sets.length);if(!ex.length){$('msg').textContent='Tick at least one set with reps first.';return}
+  done.push({start:cur.start,mins:Math.max(1,Math.round((Date.now()-cur.t)/6e4)),ex});cur=null;rest=0;$('msg').textContent='Saved. Tap Send to Dropbox when ready.'}
+ store();draw()};
+$('app').onchange=async e=>{const d=e.target.dataset;
+ if(d.k){cur.ex[d.i].sets[d.j][d.k]=e.target.value.replace(',','.');store()}
+ else if(d.mode){cur.ex[d.mode].time=!!e.target.value;store();draw()}
+ else if(e.target.id==='csv'&&e.target.files[0]){const n=csvLoad(await e.target.files[0].text());store();draw();$('msg').textContent=n?`Loaded history for ${n} exercises.`:'That file has no exercise columns.'}};
+setInterval(()=>{if(rest){const s=Math.floor((Date.now()-rest)/1000);$('msg').textContent='Resting '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}},1000);
+navigator.serviceWorker?.register('sw.js');navigator.storage?.persist?.();draw();
+</script></body></html>
